@@ -1,0 +1,239 @@
+# ==============================================================================
+# PAKIET: OGRZEWANIE (packages/ogrzewanie.yaml) - v0.1.0
+# Dwustrefowe sterowanie (Salon + Sypialnia) + Samosprawdzanie aktualizacji GitHub
+# ==============================================================================
+
+# ------------------------------------------------------------------------------
+# 1. POMOCNIKI PAKIETU
+# ------------------------------------------------------------------------------
+input_select:
+  heating_mode:
+    name: "Tryb ogrzewania"
+    options:
+      - "Grzanie"
+      - "Wstrzymanie"
+      - "Automat"
+    initial: "Automat"
+    icon: mdi:thermostat
+
+input_number:
+  target_temp_living_room:
+    name: "Nastawa temperatury – Salon"
+    min: 15.0
+    max: 28.0
+    step: 0.5
+    unit_of_measurement: "°C"
+    icon: mdi:sofa
+
+  target_temp_bedroom:
+    name: "Nastawa temperatury – Sypialnia"
+    min: 15.0
+    max: 28.0
+    step: 0.5
+    unit_of_measurement: "°C"
+    icon: mdi:bed
+
+input_boolean:
+  symulacja_pieca:
+    name: "Główny Piec (Fizyczny Przekaźnik)"
+    icon: mdi:fire
+  zapotrzebowanie_salon:
+    name: "Zapotrzebowanie na ciepło – Salon"
+    icon: mdi:radiator
+  zapotrzebowanie_sypialnia:
+    name: "Zapotrzebowanie na ciepło – Sypialnia"
+    icon: mdi:radiator
+
+# Pomocnik przechowujący obecnie zainstalowaną wersję pakietu
+input_text:
+  ogrzewanie_wersja_zainstalowana:
+    name: "Ogrzewanie - Wersja Zainstalowana"
+    initial: "v0.1.0"
+    icon: mdi:tag-outline
+
+# ------------------------------------------------------------------------------
+# 2. TERMOSTATY GENERIC THERMOSTAT
+# ------------------------------------------------------------------------------
+climate:
+  - platform: generic_thermostat
+    name: "Termostat Salon"
+    unique_id: termostat_salon
+    heater: input_boolean.zapotrzebowanie_salon
+    target_sensor: sensor.temperatura_2_temperature
+    min_temp: 15.0
+    max_temp: 28.0
+    ac_mode: false
+    cold_tolerance: 0.3
+    hot_tolerance: 0.3
+    min_cycle_duration:
+      minutes: 5
+    precision: 0.1
+    target_temp_step: 0.5
+
+  - platform: generic_thermostat
+    name: "Termostat Sypialnia"
+    unique_id: termostat_sypialnia
+    heater: input_boolean.zapotrzebowanie_sypialnia
+    target_sensor: sensor.temperatura_1_temperature
+    min_temp: 15.0
+    max_temp: 28.0
+    ac_mode: false
+    cold_tolerance: 0.3
+    hot_tolerance: 0.3
+    min_cycle_duration:
+      minutes: 5
+    precision: 0.1
+    target_temp_step: 0.5
+
+# ------------------------------------------------------------------------------
+# 3. SPRAWDZANIE I POBIERANIE AKTUALIZACJI Z GITHUB
+# ------------------------------------------------------------------------------
+command_line:
+  - sensor:
+      name: "Ogrzewanie Wersja GitHub"
+      unique_id: ogrzewanie_wersja_github
+      command: "curl -s [suspicious link removed] | jq -r .tag_name"
+      scan_interval: 3600
+
+shell_command:
+  pobierz_ogrzewanie_yaml: "curl -L -o /config/packages/ogrzewanie.yaml [suspicious link removed]"
+
+template:
+  - update:
+      - name: "Pakiet Ogrzewania"
+        unique_id: pakiet_ogrzewania_update
+        state: >
+          {% set latest = states('sensor.ogrzewanie_wersja_github') %}
+          {% set current = states('input_text.ogrzewanie_wersja_zainstalowana') %}
+          {{ latest != current and latest not in ['unknown', 'unavailable', 'null'] }}
+        installed_version: "{{ states('input_text.ogrzewanie_wersja_zainstalowana') }}"
+        latest_version: "{{ states('sensor.ogrzewanie_wersja_github') }}"
+        title: "Pakiet Ogrzewania Domowego"
+        release_url: "[suspicious link removed]"
+        entity_picture: "https://brands.home-assistant.io/homeassistant/icon.png"
+
+# ------------------------------------------------------------------------------
+# 4. AUTOMATYZACJE (Logika ogrzewania + reakcja na przycisk Aktualizuj)
+# ------------------------------------------------------------------------------
+automation:
+  - id: 'sterowanie_termostatami_tryby'
+    alias: "Termostat: Obsługa trybów i nastaw pomocników"
+    mode: restart
+    trigger:
+      - platform: homeassistant
+        event: start
+      - platform: event
+        event_type: automation_reloaded
+      - platform: state
+        entity_id: input_select.heating_mode
+      - platform: state
+        entity_id: input_number.target_temp_living_room
+      - platform: state
+        entity_id: input_number.target_temp_bedroom
+    action:
+      - choose:
+          - conditions:
+              - condition: state
+                entity_id: input_select.heating_mode
+                state: "Wstrzymanie"
+            sequence:
+              - action: climate.set_hvac_mode
+                target:
+                  entity_id:
+                    - climate.termostat_salon
+                    - climate.termostat_sypialnia
+                data:
+                  hvac_mode: "off"
+          - conditions:
+              - condition: state
+                entity_id: input_select.heating_mode
+                state: "Grzanie"
+            sequence:
+              - action: climate.set_hvac_mode
+                target:
+                  entity_id:
+                    - climate.termostat_salon
+                    - climate.termostat_sypialnia
+                data:
+                  hvac_mode: "heat"
+              - action: climate.set_temperature
+                target:
+                  entity_id: climate.termostat_salon
+                data:
+                  temperature: 25.0
+              - action: climate.set_temperature
+                target:
+                  entity_id: climate.termostat_sypialnia
+                data:
+                  temperature: 25.0
+          - conditions:
+              - condition: state
+                entity_id: input_select.heating_mode
+                state: "Automat"
+            sequence:
+              - action: climate.set_hvac_mode
+                target:
+                  entity_id:
+                    - climate.termostat_salon
+                    - climate.termostat_sypialnia
+                data:
+                  hvac_mode: "heat"
+              - action: climate.set_temperature
+                target:
+                  entity_id: climate.termostat_salon
+                data:
+                  temperature: "{{ states('input_number.target_temp_living_room') | float(22.0) }}"
+              - action: climate.set_temperature
+                target:
+                  entity_id: climate.termostat_sypialnia
+                data:
+                  temperature: "{{ states('input_number.target_temp_bedroom') | float(20.0) }}"
+
+  - id: 'sterowanie_piecem_logika_lub'
+    alias: "Termostat: Załączanie pieca (Salon LUB Sypialnia)"
+    mode: restart
+    trigger:
+      - platform: homeassistant
+        event: start
+      - platform: event
+        event_type: automation_reloaded
+      - platform: state
+        entity_id:
+          - input_boolean.zapotrzebowanie_salon
+          - input_boolean.zapotrzebowanie_sypialnia
+      - platform: time_pattern
+        minutes: "/5"
+      - platform: state
+        entity_id: switch.piec
+        to: "off"
+    action:
+      - choose:
+          - conditions:
+              - condition: template
+                value_template: >-
+                  {{ is_state('input_boolean.zapotrzebowanie_salon', 'on') or is_state('input_boolean.zapotrzebowanie_sypialnia', 'on') }}
+            sequence:
+              - action: switch.turn_on
+                target:
+                  entity_id: switch.piec
+        default:
+          - action: switch.turn_off
+            target:
+              entity_id: switch.piec
+
+  - id: 'ogrzewanie_wykonanie_aktualizacji_github'
+    alias: "Ogrzewanie: Wykonanie aktualizacji z GitHub"
+    trigger:
+      - platform: state
+        entity_id: update.pakiet_ogrzewania
+        attribute: in_progress
+        to: true
+    action:
+      - action: shell_command.pobierz_ogrzewanie_yaml
+      - action: homeassistant.reload_config_entry
+      - action: input_text.set_value
+        target:
+          entity_id: input_text.ogrzewanie_wersja_zainstalowana
+        data:
+          value: "{{ state_attr('update.pakiet_ogrzewania', 'latest_version') }}"
+
