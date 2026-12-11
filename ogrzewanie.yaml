@@ -96,7 +96,8 @@ command_line:
       scan_interval: 3600
 
 shell_command:
-  pobierz_ogrzewanie_yaml: "curl -L -o /config/packages/ogrzewanie.yaml https://raw.githubusercontent.com/anmierz/ha_automatyzacja_ogrzewania/refs/heads/main/ogrzewanie.yaml"
+  pobierz_ogrzewanie_yaml: >
+    curl -L -o /config/packages/ogrzewanie.yaml "https://raw.githubusercontent.com/anmierz/ha_automatyzacja_ogrzewania/{{ states('sensor.ogrzewanie_wersja_github') }}/ogrzewanie.yaml"
 
 template:
   - update:
