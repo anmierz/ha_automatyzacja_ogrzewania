@@ -13,6 +13,7 @@ input_select:
       - "Grzanie"
       - "Wstrzymanie"
       - "Automat"
+      - "Dupa Maryni"
     initial: "Automat"
     icon: mdi:thermostat
 
