@@ -96,21 +96,17 @@ command_line:
       scan_interval: 3600
 
 shell_command:
-  pobierz_ogrzewanie_yaml: "curl -L -o /config/packages/ogrzewanie.yaml [suspicious link removed]"
+  pobierz_ogrzewanie_yaml: "curl -L -o /config/packages/ogrzewanie.yaml https://raw.githubusercontent.com/anmierz/ha_automatyzacja_ogrzewania/refs/heads/main/ogrzewanie.yaml"
 
 template:
   - update:
       - name: "Pakiet Ogrzewania"
         unique_id: pakiet_ogrzewania_update
-        state: >
-          {% set latest = states('sensor.ogrzewanie_wersja_github') %}
-          {% set current = states('input_text.ogrzewanie_wersja_zainstalowana') %}
-          {{ latest != current and latest not in ['unknown', 'unavailable', 'null'] }}
         installed_version: "{{ states('input_text.ogrzewanie_wersja_zainstalowana') }}"
         latest_version: "{{ states('sensor.ogrzewanie_wersja_github') }}"
         title: "Pakiet Ogrzewania Domowego"
         release_url: "[suspicious link removed]"
-        entity_picture: "https://brands.home-assistant.io/homeassistant/icon.png"
+        picture: "https://brands.home-assistant.io/homeassistant/icon.png"
 
 # ------------------------------------------------------------------------------
 # 4. AUTOMATYZACJE (Logika ogrzewania + reakcja na przycisk Aktualizuj)
