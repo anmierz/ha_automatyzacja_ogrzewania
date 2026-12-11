@@ -13,7 +13,6 @@ input_select:
       - "Grzanie"
       - "Wstrzymanie"
       - "Automat"
-      - "Dupa Maryni"
     initial: "Automat"
     icon: mdi:thermostat
 
@@ -93,7 +92,7 @@ command_line:
   - sensor:
       name: "Ogrzewanie Wersja GitHub"
       unique_id: ogrzewanie_wersja_github
-      command: "curl -s [suspicious link removed] | jq -r .tag_name"
+      command: "curl -s https://api.github.com/repos/anmierz/ha_automatyzacja_ogrzewania/releases/latest | jq -r .tag_name"
       scan_interval: 3600
 
 shell_command:
@@ -106,7 +105,7 @@ template:
         installed_version: "{{ states('input_text.ogrzewanie_wersja_zainstalowana') }}"
         latest_version: "{{ states('sensor.ogrzewanie_wersja_github') }}"
         title: "Pakiet Ogrzewania Domowego"
-        release_url: "[suspicious link removed]"
+        release_url: "https://github.com/anmierz/ha_automatyzacja_ogrzewania/releases/latest"
         picture: "https://brands.home-assistant.io/homeassistant/icon.png"
 
 # ------------------------------------------------------------------------------
